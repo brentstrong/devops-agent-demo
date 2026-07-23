@@ -1,0 +1,36 @@
+name: Deploy EC2 Test Stack
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+env:
+  AWS_REGION: us-east-1
+  STACK_NAME: devops-agent-ec2-test
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy CloudFormation stack
+        run: |
+          aws cloudformation deploy \
+            --template-file cloudformation/ec2-test-stack.yaml \
+            --stack-name ${{ env.STACK_NAME }} \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset
+      - name: Get outputs
+        run: |
+          INSTANCE_ID=$(aws cloudformation describe-stacks \
+            --stack-name ${{ env.STACK_NAME }} \
+            --query 'Stacks[0].Outputs[?OutputKey==`InstanceId`].OutputValue' \
+            --output text)
+          echo "✅ Instance ID: $INSTANCE_ID"
+          aws ec2 wait instance-status-ok --instance-ids $INSTANCE_ID
+          echo "✅ Instance is ready"

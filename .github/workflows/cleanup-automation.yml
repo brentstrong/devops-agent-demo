@@ -1,0 +1,21 @@
+name: Cleanup ServiceNow Automation
+on:
+  workflow_dispatch:
+env:
+  AWS_REGION: us-east-1
+  STACK_NAME: devops-agent-snow-automation
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: |
+          aws cloudformation delete-stack --stack-name ${{ env.STACK_NAME }}
+          aws cloudformation wait stack-delete-complete --stack-name ${{ env.STACK_NAME }}
+          echo "✅ Automation stack deleted"
