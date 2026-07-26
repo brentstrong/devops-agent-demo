@@ -31,8 +31,10 @@ concurrency limit (5). Customer impact: checkout timeouts and failed orders.
    approves; consider downstream payment-processor capacity first).
 4. If traffic is anomalous/abusive, engage the Network team to identify the source.
 
-**Routing:** Application Development (capacity change) — this is NOT a code
-defect. Do not roll back deployments for throttling.
+**Routing:** Application Development (capacity change). Before considering a
+rollback, check whether the error rate changed with a recent deployment — if
+errors are flat and only Throttles is breaching, treat it as a capacity issue,
+not a code defect.
 
 ### DevOpsDemo-OrdersAPI-HighErrorRate
 Order processing is failing with exceptions. Customer impact: orders error out
@@ -43,7 +45,8 @@ at checkout.
 2. Correlate the error start time with recent deployments — check the
    GitHub repo `brentstrong/devops-agent-demo` for commits that changed
    `cloudformation/orders-app-stack.yaml` shortly before errors began.
-3. If a recent code change caused the errors, revert the commit; the deploy
-   workflow will roll the function back automatically.
+3. If a recent code change caused the errors, identify the change and engage
+   the owning team to revert it; the deploy workflow redeploys `main`
+   automatically on push.
 
 **Routing:** Application Development (code defect).

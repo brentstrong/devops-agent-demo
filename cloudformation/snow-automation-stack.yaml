@@ -49,14 +49,15 @@ Resources:
               reason = detail.get('state', {}).get('reason', '')
               metrics = detail.get('configuration', {}).get('metrics', [{}])
               dimensions = metrics[0].get('metricStat', {}).get('metric', {}).get('dimensions', {})
-              instance_id = dimensions.get('InstanceId', 'Unknown')
+              resource = ', '.join(f"{k}={v}" for k, v in dimensions.items()) or 'Unknown'
+              alarm_desc = detail.get('configuration', {}).get('description', '')
 
               if new_state != 'ALARM':
                   return {'statusCode': 200, 'body': 'Skipped'}
 
               incident = {
                   'short_description': f"AWS CloudWatch Alarm: {alarm_name}",
-                  'description': f"Alarm: {alarm_name}\nInstance: {instance_id}\nRegion: {event.get('region','')}\nReason: {reason}",
+                  'description': f"Alarm: {alarm_name}\nAlarm description: {alarm_desc}\nResource: {resource}\nRegion: {event.get('region','')}\nReason: {reason}",
                   'urgency': '2', 'impact': '2', 'category': 'software',
                   'caller_id': 'admin', 'assignment_group': 'Operations'
               }
