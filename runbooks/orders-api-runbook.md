@@ -1,0 +1,49 @@
+# Orders API Runbook
+
+**Service:** DevOpsDemo-orders-api (Lambda, us-east-1)
+**Owner:** Application Development team
+**Escalation:** Service Desk → Application Development (code defects) or Network (connectivity)
+
+## Architecture
+
+Customer orders are processed by the `DevOpsDemo-orders-api` Lambda function
+(inventory reservation + payment authorization, ~1.2s per order). Steady
+traffic arrives via `DevOpsDemo-orders-traffic-gen` (EventBridge, every minute).
+The function runs with **reserved concurrency of 5** to protect the downstream
+payment processor.
+
+Deployments are automated: a push to `main` that changes
+`cloudformation/orders-app-stack.yaml` triggers the **Deploy Orders Application**
+GitHub Actions workflow, which updates the CloudFormation stack
+`devops-agent-orders-app`.
+
+## Alarms
+
+### DevOpsDemo-OrdersAPI-Throttles
+Orders are being rejected because concurrent executions exceed the reserved
+concurrency limit (5). Customer impact: checkout timeouts and failed orders.
+
+**Triage:**
+1. Check invocation volume: is this a legitimate traffic surge (sale event,
+   marketing campaign) or a runaway client?
+2. Check `ConcurrentExecutions` and `Throttles` metrics for the function.
+3. Short-term mitigation: raise reserved concurrency (Application Development
+   approves; consider downstream payment-processor capacity first).
+4. If traffic is anomalous/abusive, engage the Network team to identify the source.
+
+**Routing:** Application Development (capacity change) — this is NOT a code
+defect. Do not roll back deployments for throttling.
+
+### DevOpsDemo-OrdersAPI-HighErrorRate
+Order processing is failing with exceptions. Customer impact: orders error out
+at checkout.
+
+**Triage:**
+1. Check CloudWatch Logs (`/aws/lambda/DevOpsDemo-orders-api`) for tracebacks.
+2. Correlate the error start time with recent deployments — check the
+   GitHub repo `brentstrong/devops-agent-demo` for commits that changed
+   `cloudformation/orders-app-stack.yaml` shortly before errors began.
+3. If a recent code change caused the errors, revert the commit; the deploy
+   workflow will roll the function back automatically.
+
+**Routing:** Application Development (code defect).

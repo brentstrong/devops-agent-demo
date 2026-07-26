@@ -1,0 +1,190 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'DevOps Agent Workshop - Orders Application (API + traffic generator + alarms)'
+
+Resources:
+  OrdersApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: DevOpsDemo-orders-api-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  OrdersApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: DevOpsDemo-orders-api
+      Description: Orders API - processes customer orders (inventory check + payment)
+      Runtime: python3.12
+      Handler: index.lambda_handler
+      Role: !GetAtt OrdersApiRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      ReservedConcurrentExecutions: 5
+      Environment:
+        Variables:
+          PROCESSING_TIME_SECONDS: '1.2'
+      Code:
+        ZipFile: |
+          import json, os, time, random
+
+          def lambda_handler(event, context):
+              order = event if isinstance(event, dict) else json.loads(event)
+              order_id = order.get("order_id", f"ord-{random.randint(100000, 999999)}")
+              customer_id = order["customer_id"]
+              items = order.get("items", [])
+
+              # simulate inventory reservation + payment authorization
+              time.sleep(float(os.environ.get("PROCESSING_TIME_SECONDS", "1.2")))
+
+              total = round(sum(i.get("qty", 1) * i.get("price", 10.0) for i in items), 2) or 42.50
+              print(json.dumps({
+                  "level": "INFO", "msg": "order processed",
+                  "order_id": order_id, "customer_id": customer_id,
+                  "item_count": len(items), "total": total
+              }))
+              return {"statusCode": 200, "order_id": order_id, "status": "CONFIRMED", "total": total}
+
+  OrdersApiAsyncConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref OrdersApiFunction
+      Qualifier: $LATEST
+      MaximumEventAgeInSeconds: 300
+      MaximumRetryAttempts: 2
+
+  TrafficGenRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: DevOpsDemo-orders-traffic-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: invoke-orders-api
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt OrdersApiFunction.Arn
+
+  TrafficGenFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: DevOpsDemo-orders-traffic-gen
+      Description: Simulates steady customer order traffic against the orders API
+      Runtime: python3.12
+      Handler: index.lambda_handler
+      Role: !GetAtt TrafficGenRole.Arn
+      Timeout: 120
+      Environment:
+        Variables:
+          ORDERS_FUNCTION: !Ref OrdersApiFunction
+          NORMAL_LOAD: '4'
+      Code:
+        ZipFile: |
+          import json, os, random, boto3
+
+          lam = boto3.client("lambda")
+
+          def make_order():
+              return {
+                  "order_id": f"ord-{random.randint(100000, 999999)}",
+                  "customer_id": f"cust-{random.randint(1, 500):04d}",
+                  "items": [{
+                      "sku": f"SKU-{random.randint(1, 50):03d}",
+                      "qty": random.randint(1, 3),
+                      "price": round(random.uniform(5, 120), 2)
+                  } for _ in range(random.randint(1, 3))]
+              }
+
+          def lambda_handler(event, context):
+              n = int((event or {}).get("burst", os.environ.get("NORMAL_LOAD", "4")))
+              for _ in range(n):
+                  lam.invoke(
+                      FunctionName=os.environ["ORDERS_FUNCTION"],
+                      InvocationType="Event",
+                      Payload=json.dumps(make_order()).encode(),
+                  )
+              print(json.dumps({"level": "INFO", "msg": "traffic sent", "invocations": n}))
+              return {"sent": n}
+
+  TrafficSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: DevOpsDemo-orders-traffic-schedule
+      Description: Steady simulated order traffic every minute
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt TrafficGenFunction.Arn
+          Id: OrdersTrafficTarget
+
+  TrafficSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref TrafficGenFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt TrafficSchedule.Arn
+
+  ThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: DevOpsDemo-OrdersAPI-Throttles
+      AlarmDescription: >-
+        Orders API is being throttled - customers may experience order failures
+        or long delays at checkout. Runbook: runbooks/orders-api-runbook.md
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref OrdersApiFunction
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  ErrorRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: DevOpsDemo-OrdersAPI-HighErrorRate
+      AlarmDescription: >-
+        Orders API sustained error rate - orders are failing to process.
+        Runbook: runbooks/orders-api-runbook.md
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref OrdersApiFunction
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+Outputs:
+  OrdersApiFunctionName:
+    Value: !Ref OrdersApiFunction
+  TrafficGenFunctionName:
+    Value: !Ref TrafficGenFunction
+  ThrottlesAlarmName:
+    Value: !Ref ThrottlesAlarm
+  ErrorRateAlarmName:
+    Value: !Ref ErrorRateAlarm
