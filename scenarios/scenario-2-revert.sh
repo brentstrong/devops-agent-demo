@@ -5,8 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REGION=us-east-1
 
-# Find the most recent NON-revert fraud-screening commit (a prior run's
-# "Revert \"Add fraud screening...\"" subject also contains the phrase).
+# Only act if the bug is actually live in the current code (idempotent:
+# running this twice won't double-revert).
+if ! grep -q 'order\["shipping_address"\]' cloudformation/orders-app-stack.yaml; then
+  echo "Bug not present in current code — nothing to revert." >&2
+  exit 0
+fi
+
 COMMIT=$(git log -10 --format='%H %s' | awk '$2 == "Add" && /Add fraud screening/ && !/Revert/ {print $1; exit}')
 if [[ -z "${COMMIT:-}" ]]; then
   echo "No fraud-screening commit found in the last 10 commits." >&2
