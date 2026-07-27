@@ -138,6 +138,15 @@ route → fix → verify → close, all through the ticket.
 - **Two incidents on screen** (throttle + error) → always name the incident
   number you want updated.
 
+## After every demo session
+
+Run the post-demo check — it catches the "bad commit left deployed" trap:
+```bash
+./scenarios/end-of-demo-check.sh
+```
+If you ran scenario 2 during the session, the revert is part of the demo's
+closing beat — but if the session got cut short, this check reminds you.
+
 ## Reset / teardown
 
 - Between runs: close demo incidents (from Quick), confirm both alarms OK,
