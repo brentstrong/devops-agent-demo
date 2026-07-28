@@ -59,7 +59,23 @@ aws lambda get-function-configuration --function-name DevOpsDemo-orders-api \
 #    auto-created "AWS CloudWatch Alarm: DevOpsDemo*" ones and any
 #    agent-created checkout / slow-orders tickets (in Quick: "resolve all
 #    open demo incidents"). On stage, ALWAYS work with the NEWEST incident.
+
+# 7. Pre-launch a DevOps Agent investigation for each pre-staged scenario
+#    during preflight (in Quick, describe the symptom and ask it to
+#    investigate). Investigations take 5-8 minutes, and the agent is
+#    turn-based — it can't poll. The v3 prompt matches COMPLETED
+#    investigations by alarm/resource/recency, so on-stage asks return the
+#    finished report instantly instead of "still running."
+
+# 8. Priority-write check: in Quick, ask the agent to bump a scratch demo
+#    incident's urgency/impact and confirm the derived priority via a
+#    re-read. Many SN instances (incl. PDI defaults) derive Priority from
+#    Impact x Urgency and ignore direct priority writes — confirm which
+#    behavior this PDI has so the W1 Beat 3 "bump it up" ask lands.
 ```
+
+> **Exact on-stage lines live in PROMPTS.md; this doc is run-of-show.** If
+> the two ever disagree, PROMPTS.md wins.
 
 **Recommended run-of-show: pre-stage the symptoms.** Fire each scenario
 during the preflight window so the problem is live when you present. For
@@ -95,10 +111,13 @@ appears: the Throttles alarm is excluded from the auto-ticketing rule.
    spiked at HH:MM, concurrency is capped at 5, error rate is flat, no deploy
    happened — so it's a traffic surge, not a code defect. The runbook routes
    capacity changes to Application Development.
-3. *"Add a work note summarizing that, raise the priority, and assign it to
-   Application Development."* → ServiceNow MCP updates the ticket.
-   - If the agent stalls on a compound ask, split it: work note first, then
-     *"now assign it to Application Development and set priority 2."*
+3. Two split prompts (one action per prompt — compound asks sometimes drop
+   an action; see PROMPTS.md Phrasing Principle #2):
+   *"Add a work note to INC00xxxxx summarizing your diagnosis in plain
+   language for the team that will pick it up."* then
+   *"Now assign INC00xxxxx to the Application Development group, and bump
+   it up — this is hitting lots of customers."* → ServiceNow MCP updates
+   the ticket.
 
 **Wow beat:** a plain-English complaint became a filed, diagnosed, correctly
 routed incident — and the analyst never learned what "reserved concurrency"
@@ -128,8 +147,8 @@ errors on the next traffic cycle → alarm → incident.
 > mid-story if workflow 3 were still pending.
 
 **On stage, in Quick:**
-1. *"We're getting reports that every order is failing. What's happening?"*
-   → lists the error-rate incident. Note it's **unassigned** — the automation
+1. *"We're getting reports that every single order is failing. Is there an
+   incident for that?"* → lists the error-rate incident. Note it's **unassigned** — the automation
    filed it but nobody owns it. Point at that on screen.
 2. *"Investigate the orders API errors — what changed?"* → DevOps Agent digs
    into CloudWatch logs and GitHub. Narrate the **evidence chain**, don't
@@ -209,6 +228,7 @@ orders are fast again, then resolve the ticket."*
 | Scenario 3 config change → slow orders live | ~1 min |
 | Slow orders → Duration step visible in metrics | 2–3 min |
 | Scenario 3 restore → orders fast again | ~1 min |
+| Investigation launch → completed report | 5–8 min |
 
 ## Failure contingencies
 

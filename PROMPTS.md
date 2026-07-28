@@ -36,9 +36,19 @@ most real problems arrive — a phone call, not an alarm."**
 > "Yes — open a ticket and investigate what's going on."
 
 *Expect:* a fresh INC number minted on screen (call it out — that's the
-beat), then the investigation: throttle spike, concurrency limit of 5,
-traffic surge, error rate flat, no recent deployment → capacity issue, not
-broken code.
+beat) and confirmation the investigation launched (it takes 5–8 minutes to
+complete — see the interim beat below).
+
+**Interim beat (while the investigation runs):**
+> "Any findings yet? Check on the investigation."
+
+*Expect:* a sub-agent progress summary; the full answer lands in 5–8 min.
+Narrate the sub-agents (metrics, change history, deployments) while you
+wait — or cut to a pre-completed investigation (DEMO.md preflight step 7).
+
+**Once complete, expect the evidence chain:** throttle spike, concurrency
+limit of 5, traffic surge, error rate flat, no recent deployment → capacity
+issue, not broken code.
 
 **Follow-up that makes the evidence land (use it even if the first answer is
 good):**
@@ -53,8 +63,12 @@ Split compound asks — one action per prompt is far more reliable:
 > "Add a work note to INC00xxxxx summarizing your diagnosis in plain language
 > for the team that will pick it up."
 
-> "Now assign INC00xxxxx to the Application Development group and set the
-> priority to 2."
+> "Now assign INC00xxxxx to the Application Development group, and bump it
+> up — this is hitting lots of customers."
+
+(Persona-natural and habit-safe: the agent raises impact/urgency and lets
+ServiceNow derive priority, rather than writing the often read-only
+priority field directly.)
 
 *Say the payoff:* "No alarm filed that ticket — a customer complaint did.
 Three questions later it's an evidence-backed incident in the right team's
@@ -83,6 +97,13 @@ automation filed it but nobody owns it. Point at that on screen.
 
 *"What changed?" is the key phrase* — it points the agent at deploy history
 and GitHub, not just metrics.
+
+**Interim beat (while the investigation runs, 5–8 min):**
+> "Any findings yet? Check on the investigation."
+
+*Expect:* a sub-agent progress summary; narrate the sub-agents (metrics,
+change history, deployments) while you wait — or cut to a pre-completed
+investigation (DEMO.md preflight step 7).
 
 *Expect the evidence chain:* KeyError: 'shipping_address' in the logs
 starting HH:MM → Deploy Orders Application workflow finished HH:MM-1 →
@@ -123,6 +144,13 @@ investigation. Watch the new INC number get minted on screen.
 
 ### Beat 2 — The attribution prompt (after ticket created + investigation)
 > "What changed, and who changed it?"
+
+**Interim beat (while the investigation runs, 5–8 min):**
+> "Any findings yet? Check on the investigation."
+
+*Expect:* a sub-agent progress summary; narrate the sub-agents (metrics,
+change history, deployments) while you wait — or cut to a pre-completed
+investigation (DEMO.md preflight step 7).
 
 *Expect the evidence chain:* average order time jumped from ~1 second to
 ~9 seconds at HH:MM → at that exact minute, CloudTrail shows an
@@ -167,4 +195,5 @@ the users noticed. The agent just named who, what, and when."
 | ServiceNow update seems ignored | "Did the update to INC00xxxxx succeed? Show me its current state." |
 | Two incidents confuse it | "Only look at INC00xxxxx — ignore the other incidents for now." |
 | Agent won't commit to a root cause | "Based on the timing evidence, what is the most likely cause? It's OK to give your best assessment." |
+| Investigation still running | "Check status — summarize anything the sub-agents have found so far." |
 | Agent finds the slowdown but not the cause (workflow 3) | "Nothing was deployed, so what else could have changed? Check for any configuration or settings changes around that time." |
