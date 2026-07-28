@@ -34,7 +34,11 @@ if s.get("auth_type") == "oauth":
 else:
     headers["Authorization"] = f"Basic {tok}"
 
-query = "active=true^short_descriptionLIKEOrders API^ORshort_descriptionLIKEDevOpsDemo"
+# Widened to mirror the incident net: agent-authored emergency CHGs may say
+# only "order"/"checkout" (e.g. "Emergency change: revert checkout latency
+# regression") and would slip past the two original arms.
+query = ("active=true^short_descriptionLIKEOrders API^ORshort_descriptionLIKEDevOpsDemo"
+         "^ORshort_descriptionLIKEorder^ORshort_descriptionLIKEcheckout")
 url = (base + "/api/now/table/change_request?sysparm_query=" +
        urllib.parse.quote(query, safe="^=") +
        "&sysparm_fields=sys_id,number,short_description,state&sysparm_limit=50")

@@ -89,6 +89,7 @@ PYEOF
   fi
 else
   echo "  ! could not read ServiceNow creds — check tickets manually"
+  PROBLEMS=1
 fi
 
 echo "== 6. Open demo change requests in ServiceNow? =="
@@ -99,7 +100,10 @@ if [ -n "$SECRET_JSON" ]; then
   OPEN_CHANGES=$(python3 - "$SECRET_JSON" <<'PYEOF'
 import json, sys, urllib.request, urllib.parse, base64
 s = json.loads(sys.argv[1])
-query = "active=true^short_descriptionLIKEOrders API^ORshort_descriptionLIKEDevOpsDemo"
+# Widened to mirror the incident net (section 5): agent-authored emergency
+# CHGs may say only "order"/"checkout" and would slip past the two original arms.
+query = ("active=true^short_descriptionLIKEOrders API^ORshort_descriptionLIKEDevOpsDemo"
+         "^ORshort_descriptionLIKEorder^ORshort_descriptionLIKEcheckout")
 url = (s["instance_url"].rstrip("/") +
   "/api/now/table/change_request?sysparm_query=" + urllib.parse.quote(query, safe="^=") +
   "&sysparm_fields=number,short_description&sysparm_limit=10")
@@ -133,6 +137,7 @@ PYEOF
   fi
 else
   echo "  ! could not read ServiceNow creds — check change requests manually"
+  PROBLEMS=1
 fi
 
 echo "== 7. Reminder =="

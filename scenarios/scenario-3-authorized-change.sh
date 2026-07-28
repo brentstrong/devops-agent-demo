@@ -27,7 +27,7 @@ if [ -z "$SECRET_JSON" ]; then
   exit 1
 fi
 
-echo "==> Filing the change request (type=normal, state=Implement, full-day window)"
+echo "==> Filing the change request (type=normal, approval=approved; state stays New — the PDI blocks Table-API state transitions; full-day window)"
 CHG_OUT=$(python3 - "$SECRET_JSON" <<'PYEOF'
 import json, sys, base64, urllib.request, urllib.parse
 from datetime import datetime, timedelta, timezone
@@ -38,6 +38,8 @@ try:
     from zoneinfo import ZoneInfo
     day = datetime.now(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d")
 except Exception:
+    # Fallback only if zoneinfo is unavailable; assumes PDT (UTC-7). In PST
+    # season this is off by an hour and only matters within ~1h of PDI midnight.
     day = (datetime.now(timezone.utc) - timedelta(hours=7)).strftime("%Y-%m-%d")
 
 s = json.loads(sys.argv[1])

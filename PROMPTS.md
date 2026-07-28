@@ -219,7 +219,7 @@ Pick ONE variant per audience — only one prep script runs (see DEMO.md).
 
 **Variant A — Authorized change** (prep `./scenarios/scenario-3-authorized-change.sh`):
 *Expect:* the agent finds a change request covering today's window that names
-the Orders API processing-time tuning, reports the change was **approved**,
+the Orders API processing-time tuning, reports the change was **approved** (the record's State may read "New" on this demo instance — that's expected; the "Approval: approved" field is what matters),
 and — the wow — reads that change request's **own backout plan** back as the
 fix. Follow up to land it:
 
