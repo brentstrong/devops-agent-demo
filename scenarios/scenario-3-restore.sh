@@ -8,8 +8,12 @@ REGION=us-east-1
 FUNCTION=DevOpsDemo-orders-api
 
 echo "==> Restoring PROCESSING_TIME_SECONDS=1.2 on $FUNCTION"
+# Read-modify-write: merge into the existing env map so future vars survive
+VARS=$(aws lambda get-function-configuration --function-name $FUNCTION \
+  --query 'Environment.Variables' --output json --region $REGION)
+MERGED=$(echo "$VARS" | python3 -c 'import json,sys; v=json.load(sys.stdin) or {}; v["PROCESSING_TIME_SECONDS"]="1.2"; print(json.dumps({"Variables":v}))')
 aws lambda update-function-configuration --function-name $FUNCTION \
-  --environment 'Variables={PROCESSING_TIME_SECONDS=1.2}' \
+  --environment "$MERGED" \
   --region $REGION >/dev/null
 
 echo "==> Waiting for the config update to apply..."

@@ -16,8 +16,27 @@ These absorb uvx cold-start and prove both MCP connections work:
 
 > "What AWS services are you able to investigate?"
 
+> "Send me a test Teams message to confirm notifications work."
+
+(If the Teams test fails, remove the notification expectation from your
+narration — the agent is instructed to skip notifications when Teams is
+unavailable rather than apologize on stage.)
+
 If either stalls, restart Quick and re-run. Do not go on stage without both
 returning cleanly.
+
+**Workflow 3 go/no-go:** CloudTrail Event history can lag 5–15 minutes. If you
+ran `scenario-3-slow-orders.sh` less than ~15 minutes ago, verify the config
+change is visible before asking the agent "what changed":
+
+```bash
+aws cloudtrail lookup-events --lookup-attributes \
+  AttributeKey=ResourceName,AttributeValue=DevOpsDemo-orders-api \
+  --region us-east-1 --max-results 3
+```
+
+If it returns nothing yet, stall with workflow beats that don't need
+attribution (symptom confirmation, ticket creation) until it appears.
 
 ---
 
@@ -140,7 +159,11 @@ through a ticket.
 
 *Expect:* no incident found — by every alarm's definition, nothing is
 broken — and the agent offers to create one. Say yes and let it launch the
-investigation. Watch the new INC number get minted on screen.
+investigation:
+
+> "Yes — open a ticket and find out what's going on."
+
+Watch the new INC number get minted on screen.
 
 ### Beat 2 — The attribution prompt (after ticket created + investigation)
 > "What changed, and who changed it?"
@@ -195,5 +218,6 @@ the users noticed. The agent just named who, what, and when."
 | ServiceNow update seems ignored | "Did the update to INC00xxxxx succeed? Show me its current state." |
 | Two incidents confuse it | "Only look at INC00xxxxx — ignore the other incidents for now." |
 | Agent won't commit to a root cause | "Based on the timing evidence, what is the most likely cause? It's OK to give your best assessment." |
-| Investigation still running | "Check status — summarize anything the sub-agents have found so far." |
+| Investigation still running | "Check status — summarize anything you've found so far." |
+| Agent cites a config change from the wrong time (workflow 3) | "Which change happened at the same minute the slowdown started? Earlier changes were before the problem began — ignore those." |
 | Agent finds the slowdown but not the cause (workflow 3) | "Nothing was deployed, so what else could have changed? Check for any configuration or settings changes around that time." |

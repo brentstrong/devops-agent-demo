@@ -45,10 +45,51 @@ else
   PROBLEMS=1
 fi
 
-echo "== 5. Reminder =="
-echo "  - Close any open 'AWS CloudWatch Alarm: DevOpsDemo*' incidents in ServiceNow"
-echo "    (each OK->ALARM transition creates a NEW incident, so a flapping alarm"
-echo "    creates several)."
+echo "== 5. Open demo tickets in ServiceNow? =="
+# Uses the same creds the alarm automation uses (Secrets Manager). Checks BOTH
+# auto-created ("AWS CloudWatch Alarm: ...") and agent-created tickets that
+# mention orders/checkout — stale open tickets break workflows 1/3's
+# "agent searches and finds nothing" opening beat.
+SECRET_JSON=$(aws secretsmanager get-secret-value --secret-id servicenow-mcp/credentials \
+  --query SecretString --output text --region $REGION 2>/dev/null || echo "")
+if [ -n "$SECRET_JSON" ]; then
+  OPEN_TICKETS=$(python3 - "$SECRET_JSON" <<'PYEOF'
+import json, sys, urllib.request, base64
+s = json.loads(sys.argv[1])
+url = (s["instance_url"].rstrip("/") +
+  "/api/now/table/incident?sysparm_query=active=true^short_descriptionLIKEDevOpsDemo^ORshort_descriptionLIKEorder^ORshort_descriptionLIKEcheckout&sysparm_fields=number,short_description&sysparm_limit=10")
+req = urllib.request.Request(url, headers={"Accept": "application/json"})
+tok = base64.b64encode(f"{s.get('username','')}:{s.get('password','')}".encode()).decode()
+if s.get("auth_type") == "oauth":
+    # fetch a client-credentials token
+    import urllib.parse
+    data = urllib.parse.urlencode({"grant_type":"client_credentials","client_id":s["client_id"],"client_secret":s["client_secret"]}).encode()
+    t = json.load(urllib.request.urlopen(urllib.request.Request(s["instance_url"].rstrip("/")+"/oauth_token.do", data=data)))
+    req.add_header("Authorization", f"Bearer {t['access_token']}")
+else:
+    req.add_header("Authorization", f"Basic {tok}")
+try:
+    rows = json.load(urllib.request.urlopen(req, timeout=15)).get("result", [])
+    for r in rows:
+        print(f"{r['number']} {r['short_description'][:60]}")
+except Exception as e:
+    print(f"CHECK_FAILED {e}", file=sys.stderr)
+PYEOF
+)
+  if [ -n "$OPEN_TICKETS" ]; then
+    echo "  ✗ open demo tickets found — close them (from Quick) before the next run:"
+    echo "$OPEN_TICKETS" | sed 's/^/      /'
+    PROBLEMS=1
+  else
+    echo "  ✓ no open demo tickets"
+  fi
+else
+  echo "  ! could not read ServiceNow creds — check tickets manually"
+fi
+
+echo "== 6. Reminder =="
+echo "  - Each alarm OK->ALARM transition creates a NEW auto-ticket; agent-created"
+echo "    tickets (workflows 1/3) also persist until resolved."
 echo "  - Optional quiet mode between demo days:"
 echo "    aws events disable-rule --name DevOpsDemo-orders-traffic-schedule --region $REGION"
 

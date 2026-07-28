@@ -105,8 +105,8 @@ Resources:
           - CloudWatch Alarm State Change
         detail:
           alarmName:
-            - anything-but:
-                - DevOpsDemo-OrdersAPI-Throttles
+            - DevOpsDemo-OrdersAPI-HighErrorRate
+            - DevOpsDemo-EC2-CPU-Test
           state:
             value:
               - ALARM

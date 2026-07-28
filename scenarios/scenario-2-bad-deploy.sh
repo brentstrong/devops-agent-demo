@@ -18,6 +18,16 @@ if ! git diff --quiet; then
   exit 1
 fi
 
+# Guard: scenario 3's latency change must be restored first — the CFN redeploy
+# this script triggers would silently reset it mid-story.
+PTS=$(aws lambda get-function-configuration --function-name DevOpsDemo-orders-api \
+  --query 'Environment.Variables.PROCESSING_TIME_SECONDS' --output text --region $REGION)
+if [ "$PTS" != "1.2" ]; then
+  echo "!! PROCESSING_TIME_SECONDS is '$PTS' (scenario 3 active?)." >&2
+  echo "!! Run ./scenarios/scenario-3-restore.sh first, then re-run this." >&2
+  exit 1
+fi
+
 echo "==> Applying the 'fraud screening' change to the orders API"
 python3 - <<'EOF'
 import re
