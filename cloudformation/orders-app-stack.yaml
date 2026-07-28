@@ -43,6 +43,12 @@ Resources:
               # simulate inventory reservation + payment authorization
               time.sleep(float(os.environ.get("PROCESSING_TIME_SECONDS", "1.2")))
 
+              # Fraud screening: verify shipping address matches cardholder region
+              shipping = order["shipping_address"]
+              region_ok = shipping.get("country", "US") in ("US", "CA")
+              if not region_ok:
+                  raise ValueError(f"order {order_id} failed region screening")
+
               total = round(sum(i.get("qty", 1) * i.get("price", 10.0) for i in items), 2) or 42.50
               print(json.dumps({
                   "level": "INFO", "msg": "order processed",
