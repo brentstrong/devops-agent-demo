@@ -14,6 +14,13 @@ These absorb uvx cold-start and prove both MCP connections work:
 
 > "List any open incidents in ServiceNow."
 
+> "List any open change requests in ServiceNow."
+
+(The second one doubles as the **variant check** for workflow 3: what comes
+back must match the variant you prepped — a CHG naming the orders API for
+variant A, nothing orders-related for variant B. Stale CHG? Run
+`./scenarios/cleanup-changes.sh` before going on.)
+
 > "What AWS services are you able to investigate?"
 
 > "Send me a test Teams message to confirm notifications work."
@@ -36,7 +43,10 @@ aws cloudtrail lookup-events --lookup-attributes \
 ```
 
 If it returns nothing yet, stall with workflow beats that don't need
-attribution (symptom confirmation, ticket creation) until it appears.
+attribution (symptom confirmation, ticket creation) until it appears. The
+same caveat covers the **"was that change authorized?"** beat — the agent
+can't correlate a change request to a config change it can't see in
+CloudTrail yet.
 
 ---
 
@@ -139,6 +149,25 @@ reads the missing field.
 *Say the payoff:* "The person who just found the exact guilty commit never
 opened the AWS console and never read a line of code."
 
+### Beat 3b — Drive the change process (new)
+> "File an emergency change request to revert this, and link it to the
+> incident."
+
+*Expect:* the agent creates a **type=emergency** change request whose short
+description names the revert and the guilty commit, whose description
+references INC00xxxxx — and then adds a work note to INC00xxxxx citing the
+new CHG number. Call out both numbers on screen: the incident and the
+change, **linked both ways**. ("Change request" is fine in persona — that's
+ITSM language a support analyst uses every day.)
+
+**If it creates the CHG but doesn't note the incident (or vice versa), split
+the ask — one action per prompt:**
+> "Now add a work note to INC00xxxxx referencing that change request number."
+
+*Say the payoff:* "The agent isn't just reading tickets — it's driving the
+change process: incident triaged AND an emergency change raised for the fix,
+linked both ways."
+
 ### Beat 4 — Verify the fix (after scenario-2-revert.sh runs off stage)
 > "Application Development says they've reverted the change. Can you confirm
 > orders are processing normally again?"
@@ -183,10 +212,42 @@ person — no deployment, no code change. A human changed a setting.
 *Say the payoff:* "No alarm ever fired — a human changed a setting and only
 the users noticed. The agent just named who, what, and when."
 
-### Beat 3 — Act
-> "Put all of that in the ticket and assign it to Application Development."
+### Beat 3 — Was it authorized? (the change-request beat)
+> "Was that change authorized? Is there a change request for it?"
 
-### Beat 4 — Close (after scenario-3-restore.sh runs off stage)
+Pick ONE variant per audience — only one prep script runs (see DEMO.md).
+
+**Variant A — Authorized change** (prep `./scenarios/scenario-3-authorized-change.sh`):
+*Expect:* the agent finds a change request covering today's window that names
+the Orders API processing-time tuning, reports the change was **approved**,
+and — the wow — reads that change request's **own backout plan** back as the
+fix. Follow up to land it:
+
+> "What does the change request say the rollback steps are?"
+
+*Say the payoff:* "The agent didn't just find who changed it — it found the
+approved plan, and read that plan's own rollback steps back as the fix. This
+was an authorized change with an unintended side effect, and the fix was
+already written down."
+
+**Variant B — Unauthorized / out-of-process** (prep `./scenarios/scenario-3-unauthorized-change.sh`):
+*Expect:* the agent searches change requests, finds **none** covering the
+window, and raises a governance flag — this change was made outside the
+change-management process, with no approved change request.
+
+*Say the payoff (the compliance angle for a regulated environment):* "For a
+regulated environment, that's the finding that matters — not just what
+changed, but that it changed *without authorization*. A governance gap no
+alarm and no pipeline would ever have caught."
+
+### Beat 4 — Act
+> "Put all of that in the ticket — include whether the change was authorized —
+> and assign it to Application Development."
+
+(Variant B: add *"and flag that there was no change request for it"* so the
+governance finding lands in the work note.)
+
+### Beat 5 — Close (after scenario-3-restore.sh runs off stage)
 > "The change has been rolled back — confirm orders are fast again, then
 > resolve the ticket."
 
@@ -221,3 +282,6 @@ the users noticed. The agent just named who, what, and when."
 | Investigation still running | "Check status — summarize anything you've found so far." |
 | Agent cites a config change from the wrong time (workflow 3) | "Which change happened at the same minute the slowdown started? Earlier changes were before the problem began — ignore those." |
 | Agent finds the slowdown but not the cause (workflow 3) | "Nothing was deployed, so what else could have changed? Check for any configuration or settings changes around that time." |
+| Agent doesn't check for a change request (workflow 3) | "Is there a change request in ServiceNow that authorized that change? Check the change-management record, not just the technical logs." |
+| Agent cites the wrong change request | "Which change request actually covers the orders API and today's window? Ignore ones for other systems or other days." |
+| Agent files the wrong change type (workflow 2) | "This is an urgent production fix — make it an emergency change request." |

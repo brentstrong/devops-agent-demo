@@ -91,7 +91,51 @@ else
   echo "  ! could not read ServiceNow creds — check tickets manually"
 fi
 
-echo "== 6. Reminder =="
+echo "== 6. Open demo change requests in ServiceNow? =="
+# Both scenario-3-authorized-change.sh's pre-staged CHG and any emergency CHG
+# the agent filed during workflow 2 persist as active changes -- a stale open
+# CHG covering "today" breaks the unauthorized-variant's governance beat.
+if [ -n "$SECRET_JSON" ]; then
+  OPEN_CHANGES=$(python3 - "$SECRET_JSON" <<'PYEOF'
+import json, sys, urllib.request, urllib.parse, base64
+s = json.loads(sys.argv[1])
+query = "active=true^short_descriptionLIKEOrders API^ORshort_descriptionLIKEDevOpsDemo"
+url = (s["instance_url"].rstrip("/") +
+  "/api/now/table/change_request?sysparm_query=" + urllib.parse.quote(query, safe="^=") +
+  "&sysparm_fields=number,short_description&sysparm_limit=10")
+req = urllib.request.Request(url, headers={"Accept": "application/json"})
+tok = base64.b64encode(f"{s.get('username','')}:{s.get('password','')}".encode()).decode()
+if s.get("auth_type") == "oauth":
+    # fetch a client-credentials token
+    data = urllib.parse.urlencode({"grant_type":"client_credentials","client_id":s["client_id"],"client_secret":s["client_secret"]}).encode()
+    t = json.load(urllib.request.urlopen(urllib.request.Request(s["instance_url"].rstrip("/")+"/oauth_token.do", data=data)))
+    req.add_header("Authorization", f"Bearer {t['access_token']}")
+else:
+    req.add_header("Authorization", f"Basic {tok}")
+try:
+    rows = json.load(urllib.request.urlopen(req, timeout=15)).get("result", [])
+    for r in rows:
+        print(f"{r['number']} {r['short_description'][:60]}")
+except Exception as e:
+    print("CHECK_FAILED")
+    print(f"CHECK_FAILED {e}", file=sys.stderr)
+PYEOF
+)
+  if echo "$OPEN_CHANGES" | grep -q CHECK_FAILED; then
+    echo "  ! change-request check failed — verify manually in ServiceNow"
+    PROBLEMS=1
+  elif [ -n "$OPEN_CHANGES" ]; then
+    echo "  ✗ open demo change requests found — run ./scenarios/cleanup-changes.sh:"
+    echo "$OPEN_CHANGES" | sed 's/^/      /'
+    PROBLEMS=1
+  else
+    echo "  ✓ no open demo change requests"
+  fi
+else
+  echo "  ! could not read ServiceNow creds — check change requests manually"
+fi
+
+echo "== 7. Reminder =="
 echo "  - Each alarm OK->ALARM transition creates a NEW auto-ticket; agent-created"
 echo "    tickets (workflows 1/3) also persist until resolved."
 echo "  - Optional quiet mode between demo days:"
