@@ -35,7 +35,17 @@ echo "== 3. Surge still running? =="
 if [ -f /tmp/devops-demo-stop-surge ]; then rm -f /tmp/devops-demo-stop-surge; fi
 pgrep -f scenario-1-load-surge >/dev/null && { echo "  ✗ surge loop still running — ./scenarios/stop-surge.sh"; PROBLEMS=1; } || echo "  ✓ no surge loop running"
 
-echo "== 4. Reminder =="
+echo "== 4. Is the orders API back to normal speed? =="
+PTS=$(aws lambda get-function-configuration --function-name DevOpsDemo-orders-api \
+  --query 'Environment.Variables.PROCESSING_TIME_SECONDS' --output text --region $REGION)
+if [ "$PTS" = "1.2" ]; then
+  echo "  ✓ PROCESSING_TIME_SECONDS is 1.2"
+else
+  echo "  ✗ PROCESSING_TIME_SECONDS is '$PTS' — run ./scenarios/scenario-3-restore.sh"
+  PROBLEMS=1
+fi
+
+echo "== 5. Reminder =="
 echo "  - Close any open 'AWS CloudWatch Alarm: DevOpsDemo*' incidents in ServiceNow"
 echo "    (each OK->ALARM transition creates a NEW incident, so a flapping alarm"
 echo "    creates several)."

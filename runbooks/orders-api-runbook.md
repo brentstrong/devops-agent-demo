@@ -23,6 +23,10 @@ GitHub Actions workflow, which updates the CloudFormation stack
 Orders are being rejected because concurrent executions exceed the reserved
 concurrency limit (5). Customer impact: checkout timeouts and failed orders.
 
+**Note:** this alarm does NOT auto-create ServiceNow tickets — user reports
+arrive via the service desk instead. Search ServiceNow for an existing
+incident before opening a new one.
+
 **Triage:**
 1. Check invocation volume: is this a legitimate traffic surge (sale event,
    marketing campaign) or a runaway client?
@@ -50,3 +54,27 @@ at checkout.
    automatically on push.
 
 **Routing:** Application Development (code defect).
+
+## Slow order processing (no alarm)
+
+Orders succeed but take many seconds instead of ~1.2s. No alarm fires: there
+are no errors, and steady traffic at higher latency rarely breaches the
+concurrency limit. Reports arrive from users ("checkout confirmation is slow")
+via the service desk.
+
+**Triage:**
+1. Check the `Duration` metric for the function — look for a step change
+   (e.g. average jumping from ~1200ms to several thousand ms) and note the
+   exact minute it began.
+2. Check CloudTrail for recent `UpdateFunctionConfiguration` or
+   `UpdateFunctionCode` events on `DevOpsDemo-orders-api` — a direct config
+   change bypasses the deploy pipeline, so GitHub will show no corresponding
+   commit.
+3. Compare the change timestamp (and the calling principal) from CloudTrail to
+   the minute slowness began. A match attributes the slowdown to that change.
+
+**Routing:** Application Development.
+
+**Note:** the `PROCESSING_TIME_SECONDS` environment variable controls the
+per-order processing time (inventory reservation + payment authorization).
+The baseline value is `1.2`.

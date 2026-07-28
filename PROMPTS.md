@@ -21,22 +21,24 @@ returning cleanly.
 
 ---
 
-## Workflow 1 — Traffic surge (triage + route)
+## Workflow 1 — Traffic surge (user-reported: create + triage + route)
 
-### Beat 1 — Discover (ServiceNow MCP)
-> "Customers are telling us checkout is really slow and some orders are
-> failing. Are there any open incidents that might be related?"
+### Beat 1 — Report the symptom (ServiceNow MCP)
+> "Customers are calling saying checkout keeps timing out. Can you check if
+> anyone is already looking at this?"
 
-*Expect:* the throttling incident (AWS CloudWatch Alarm:
-DevOpsDemo-OrdersAPI-Throttles), unassigned. Point at that on screen:
-**"Notice nobody owns this yet."**
+*Expect:* **nothing found** — the throttling problem deliberately doesn't
+auto-ticket — and the agent offers to create an incident. Point at that on
+screen: **"The monitoring saw this, but nothing filed a record. This is how
+most real problems arrive — a phone call, not an alarm."**
 
-### Beat 2 — Investigate (DevOps Agent)
-> "Can you investigate incident INC00xxxxx — what's actually going on with
-> the orders system?"
+### Beat 2 — Create + investigate (ServiceNow MCP → DevOps Agent)
+> "Yes — open a ticket and investigate what's going on."
 
-*Expect:* throttle spike, concurrency limit of 5, traffic surge, error rate
-flat, no recent deployment → capacity issue, not broken code.
+*Expect:* a fresh INC number minted on screen (call it out — that's the
+beat), then the investigation: throttle spike, concurrency limit of 5,
+traffic surge, error rate flat, no recent deployment → capacity issue, not
+broken code.
 
 **Follow-up that makes the evidence land (use it even if the first answer is
 good):**
@@ -54,8 +56,9 @@ Split compound asks — one action per prompt is far more reliable:
 > "Now assign INC00xxxxx to the Application Development group and set the
 > priority to 2."
 
-*Say the payoff:* "A fifteen-minute Sev2 triage became three questions, and
-no engineer got paged to do the routing."
+*Say the payoff:* "No alarm filed that ticket — a customer complaint did.
+Three questions later it's an evidence-backed incident in the right team's
+queue, and no engineer got paged to do the routing."
 
 ### Beat 4 — Close (after stop-surge, optional closing beat)
 > "Check the orders system again — has the surge passed?"
@@ -70,6 +73,9 @@ no engineer got paged to do the routing."
 ### Beat 1 — Discover
 > "We're getting reports that every single order is failing. Is there an
 > incident for that?"
+
+*Expect:* the auto-created error-rate incident, **unassigned** — the
+automation filed it but nobody owns it. Point at that on screen.
 
 ### Beat 2 — Investigate (the money prompt)
 > "Investigate INC00xxxxx. Orders were working fine an hour ago — what
@@ -105,17 +111,49 @@ through a ticket.
 
 ---
 
+## Workflow 3 — Silent config change (who, what, when)
+
+### Beat 1 — Report the symptom
+> "People are complaining that placing an order takes forever today — like
+> 10 seconds. Is anything wrong?"
+
+*Expect:* no incident found — by every alarm's definition, nothing is
+broken — and the agent offers to create one. Say yes and let it launch the
+investigation. Watch the new INC number get minted on screen.
+
+### Beat 2 — The attribution prompt (after ticket created + investigation)
+> "What changed, and who changed it?"
+
+*Expect the evidence chain:* average order time jumped from ~1 second to
+~9 seconds at HH:MM → at that exact minute, CloudTrail shows an
+`UpdateFunctionConfiguration` change to the orders system made by a named
+person — no deployment, no code change. A human changed a setting.
+
+*Say the payoff:* "No alarm ever fired — a human changed a setting and only
+the users noticed. The agent just named who, what, and when."
+
+### Beat 3 — Act
+> "Put all of that in the ticket and assign it to Application Development."
+
+### Beat 4 — Close (after scenario-3-restore.sh runs off stage)
+> "The change has been rolled back — confirm orders are fast again, then
+> resolve the ticket."
+
+---
+
 ## Phrasing principles (why these work)
 
 1. **Name the incident number** once you have it. Two demo incidents may
    exist; ambiguity is the #1 live-demo failure.
 2. **One action per prompt** for ServiceNow writes. Compound asks ("add a
    note and assign and set priority") sometimes drop an action.
-3. **Ask "what changed?"** not "check the logs" — it cues deployment
-   correlation, which is the wow.
+3. **Ask "what changed?"** not "check the logs" — it cues deployment and
+   config-change correlation, which is the wow.
 4. **Ask "how do you know?"** — the evidence-chain answer is more impressive
    than the conclusion, and it inoculates against "it's staged" skepticism.
-5. **Stay in persona.** No "Lambda", no "concurrency", no "CloudWatch" in
+5. **If no ticket exists, that's a feature** — the agent creates it. Don't
+   rush past the moment; let the audience see the ticket number get minted.
+6. **Stay in persona.** No "Lambda", no "concurrency", no "CloudWatch" in
    your prompts. If the audience hears you speak AWS, the "non-technical
    analyst" claim dies.
 
@@ -124,7 +162,9 @@ through a ticket.
 | Symptom | Prompt |
 |---|---|
 | Agent gives a shallow answer | "Dig deeper — what do the logs show right around the time the problem started?" |
+| Agent finds no ticket but doesn't offer to create one | "There's no existing ticket? Please open a new incident for this and start investigating." |
 | Agent investigates the wrong thing | "Focus on the orders system specifically — incident INC00xxxxx." |
 | ServiceNow update seems ignored | "Did the update to INC00xxxxx succeed? Show me its current state." |
 | Two incidents confuse it | "Only look at INC00xxxxx — ignore the other incidents for now." |
 | Agent won't commit to a root cause | "Based on the timing evidence, what is the most likely cause? It's OK to give your best assessment." |
+| Agent finds the slowdown but not the cause (workflow 3) | "Nothing was deployed, so what else could have changed? Check for any configuration or settings changes around that time." |

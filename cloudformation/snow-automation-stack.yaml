@@ -94,13 +94,19 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       Name: DevOpsDemo-ec2-alarm-to-snow
-      Description: Catches any CloudWatch alarm and creates ServiceNow incident
+      Description: >-
+        Catches any CloudWatch alarm and creates ServiceNow incident
+        (except DevOpsDemo-OrdersAPI-Throttles, which is user-reported
+        via the service desk instead of auto-ticketed)
       EventPattern:
         source:
           - aws.cloudwatch
         detail-type:
           - CloudWatch Alarm State Change
         detail:
+          alarmName:
+            - anything-but:
+                - DevOpsDemo-OrdersAPI-Throttles
           state:
             value:
               - ALARM
