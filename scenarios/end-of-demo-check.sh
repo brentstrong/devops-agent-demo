@@ -73,10 +73,14 @@ try:
     for r in rows:
         print(f"{r['number']} {r['short_description'][:60]}")
 except Exception as e:
+    print("CHECK_FAILED")
     print(f"CHECK_FAILED {e}", file=sys.stderr)
 PYEOF
 )
-  if [ -n "$OPEN_TICKETS" ]; then
+  if echo "$OPEN_TICKETS" | grep -q CHECK_FAILED; then
+    echo "  ! ticket check failed — verify manually in ServiceNow"
+    PROBLEMS=1
+  elif [ -n "$OPEN_TICKETS" ]; then
     echo "  ✗ open demo tickets found — close them (from Quick) before the next run:"
     echo "$OPEN_TICKETS" | sed 's/^/      /'
     PROBLEMS=1

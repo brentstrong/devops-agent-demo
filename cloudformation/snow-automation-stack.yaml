@@ -95,9 +95,9 @@ Resources:
     Properties:
       Name: DevOpsDemo-ec2-alarm-to-snow
       Description: >-
-        Catches any CloudWatch alarm and creates ServiceNow incident
-        (except DevOpsDemo-OrdersAPI-Throttles, which is user-reported
-        via the service desk instead of auto-ticketed)
+        Creates ServiceNow incidents only for allowlisted demo alarms
+        (OrdersAPI-HighErrorRate, EC2-CPU-Test) on transition to ALARM.
+        Throttles + slow-orders are user-reported paths, not auto-ticketed.
       EventPattern:
         source:
           - aws.cloudwatch
